@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>When the Mountain Calls — an ASCII roguelike</title>
+<title>When the Mountain Calls - an ASCII roguelike</title>
 <style>
   html,body{margin:0;padding:0;background:#0b0e14;color:#d8dee9;font-family:ui-monospace,Menlo,Consolas,monospace}
   #wrap{width:1280px;margin:0 auto;padding:0}
@@ -15,7 +15,7 @@
 <div id="sr" aria-live="polite"></div>
 <script>
 'use strict';
-/* When the Mountain Calls — an original ASCII roguelike.
+/* When the Mountain Calls - an original ASCII roguelike.
    Nine seeded regions, one @, one quest, gear that opens the way,
    and a pass that changes behind you on the walk home. */
 
@@ -43,31 +43,31 @@ const REGIONS=[
 const START_R=6, SUMMIT_R=0;
 const QUESTS=[
   {id:'relic', title:'RECOVER THE RELIC', verb:'lift the Sun Bell from its cairn',
-   item:'Ω', itemName:'the Sun Bell', need:'lantern', needWhy:'only lantern-light shows the cairn runes',
-   clue:'“The Bell sleeps where the wind is oldest. Read its runes by lantern-light, or not at all.”'},
+   item:'O', itemName:'the Sun Bell', need:'lantern', needWhy:'only lantern-light shows the cairn runes',
+   clue:'"The Bell sleeps where the wind is oldest. Read its runes by lantern-light, or not at all."'},
   {id:'curse', title:'BREAK THE CURSE', verb:'salt the black standing stone',
-   item:'†', itemName:'the black stone', need:'salt', needWhy:'the stone drinks everything except salt',
-   clue:'“The stone at the summit drinks prayer and iron alike. It has never tasted salt.”'},
+   item:'+', itemName:'the black stone', need:'salt', needWhy:'the stone drinks everything except salt',
+   clue:'"The stone at the summit drinks prayer and iron alike. It has never tasted salt."'},
   {id:'beast', title:'DRIVE OUT THE BEAST', verb:'ring the beast-bell at the den',
-   item:'♞', itemName:'the old beast', need:'bell', needWhy:'no blade settles it; the bell-song does',
-   clue:'“Do not hunt the old one with iron. Ring the shrine bell at its den and it will remember the lowlands.”'},
+   item:'X', itemName:'the old beast', need:'bell', needWhy:'no blade settles it; the bell-song does',
+   clue:'"Do not hunt the old one with iron. Ring the shrine bell at its den and it will remember the lowlands."'},
 ];
 const GEAR={
-  rope:    {ch:'§', name:'climbing rope', use:'climb ^ cliffs'},
-  lantern: {ch:'☼', name:'storm lantern', use:'see in the Dark Hollow, repel wraiths'},
-  crampons:{ch:'≋', name:'crampons',      use:'walk * ice without sliding'},
-  axe:     {ch:'†', name:'ice axe',       use:'+2 damage, chop frozen falls'},
-  salt:    {ch:'∴', name:'purifying salt',use:'wards wraiths, breaks curses'},
-  bell:    {ch:'♪', name:'shrine bell',   use:'ring (B) to scatter wolves and worse'},
-  cloak:   {ch:'∩', name:'wind cloak',    use:'storms cannot push you'},
-  herbs:   {ch:'❧', name:'bitter herbs',  use:'eat (E) to mend 6 HP'},
+  rope:    {ch:'%', name:'climbing rope', use:'climb ^ cliffs'},
+  lantern: {ch:'*', name:'storm lantern', use:'light + repel wraiths'},
+  crampons:{ch:'=', name:'crampons',      use:'walk * ice safely'},
+  axe:     {ch:'/', name:'ice axe',       use:'+2 damage, chop frozen falls'},
+  salt:    {ch:'+', name:'purifying salt',use:'ward wraiths/curse'},
+  bell:    {ch:'o', name:'shrine bell',   use:'ring (B), scatter foes'},
+  cloak:   {ch:'~', name:'wind cloak',    use:'storms cannot push you'},
+  herbs:   {ch:';', name:'bitter herbs',  use:'eat (E) to mend 6 HP'},
 };
 const ENEMIES={
   wolf:  {ch:'w', name:'ridge wolf',  hp:6,  dmg:2, col:'#c9d4e8'},
   goat:  {ch:'g', name:'thief goat',  hp:4,  dmg:0, col:'#e8dcc0'},
   wraith:{ch:'W', name:'hollow wraith',hp:8, dmg:3, col:'#9fd8ff'},
   bear:  {ch:'B', name:'pass bear',   hp:14, dmg:4, col:'#e0a458'},
-  beast: {ch:'♞', name:'the old beast',hp:20,dmg:5, col:'#ff7a6b'},
+  beast: {ch:'X', name:'the old beast',hp:20,dmg:5, col:'#ff7a6b'},
 };
 // ---------- generation ----------
 const rng=mulberry(hashSeed(SEED));
@@ -170,7 +170,18 @@ regions[START_R].grid[cluePos.y][cluePos.x]='.';
 const P={reg:START_R,x:RW>>1,y:RH-4,hp:24,maxhp:24,food:60,gear:new Set(),herbs:0,turn:0};
 let phase='climb';           // climb -> return -> won | dead
 let log=['The mountain is calling. '+quest.title.toLowerCase()+' at the summit, then come home.'];
-let shrineTaken=false, clueRead=false, stormDir=1;
+let shrineTaken=false, clueRead=false, stormDir=1, pendingAxe=false;
+function nextGoal(){
+  if(phase==='won')return 'NEXT: press R to climb a new seed';
+  if(phase==='dead')return 'NEXT: press R to retry this seed';
+  if(phase==='return')return 'NEXT: return to the Trailhead (bottom-left) and step home';
+  if(!clueRead)return 'NEXT: read the standing stone H east of you for the true clue';
+  if(!P.gear.has('rope'))return 'NEXT: fetch the climbing rope in Pinewood (bottom-middle)';
+  if(!P.gear.has('lantern'))return 'NEXT: fetch the storm lantern in Riverford (bottom-right)';
+  if(!shrineTaken&&!P.gear.has(quest.need))return 'NEXT: take your quest gift at the Ruined Shrine (centre) - press G on it';
+  if(!P.gear.has(quest.need))return 'NEXT: you still need the '+GEAR[quest.need].name+' before the summit';
+  return 'NEXT: climb to the Summit Shrine (top-left) and step onto '+quest.itemName;
+}
 regions[START_R].seen=true;
 function say(s){log.push(s);if(log.length>4)log.shift();
   document.getElementById('sr').textContent=s;}
@@ -190,7 +201,7 @@ function intentOf(f){
   if(f.kind==='wraith'){
     if(P.gear.has('lantern'))return 'shrinking from your lantern';
     if(P.gear.has('salt'))return 'held back by your salt';
-    return d<=5?'drifting in — strikes next':'watching from the dark';
+    return d<=5?'drifting in - strikes next':'watching from the dark';
   }
   if(f.cd===0&&d<=2)return 'LUNGES next turn!';
   if(d<=7)return 'closing in';
@@ -220,10 +231,11 @@ function changePass(){
 // ---------- actions ----------
 function damage(n,why){
   P.hp-=n;say(why+' (-'+n+' HP)');
-  if(P.hp<=0){P.hp=0;phase='dead';say('The mountain keeps you. Press R to try seed “'+SEED+'” again.');}
+  if(P.hp<=0){P.hp=0;phase='dead';say('The mountain keeps you. Press R to try seed "'+SEED+'" again.');}
 }
 function tryMove(dx,dy){
   if(phase==='won'||phase==='dead')return;
+  pendingAxe=false;
   let nx=P.x+dx,ny=P.y+dy;
   // region crossing through a door
   if(nx<0||ny<0||nx>=RW||ny>=RH){
@@ -236,7 +248,7 @@ function tryMove(dx,dy){
     else return;
     if(!passable(nr,ex,ey)||foeAt(nr,ex,ey)){say('The way is blocked.');return}
     P.reg=nr;P.x=ex;P.y=ey;regions[nr].seen=true;
-    say(REGIONS[nr].name+' — '+REGIONS[nr].sub+'.');
+    say(REGIONS[nr].name+' - '+REGIONS[nr].sub+'.');
     afterTurn();return;
   }
   const foe=foeAt(P.reg,nx,ny);
@@ -244,14 +256,14 @@ function tryMove(dx,dy){
   const t=tileAt(P.reg,nx,ny);
   if(t==='#'||t==='T'){say(t==='T'?'Pines, too thick to pass.':'Rock. No way through.');return}
   if(t==='~'){say('The river is too cold and fast. Find the bridge.');return}
-  if(t==='^'&&!P.gear.has('rope')){say('A cliff band. With a climbing rope (§) you could scale it; the scree gap (,) scrambles through.');return}
+  if(t==='^'&&!P.gear.has('rope')){say('A cliff band. With a climbing rope (%) you could scale it; the scree gap (,) scrambles through.');return}
   P.x=nx;P.y=ny;
   if(t==='^')say('You climb the cliff on your rope.');
   if(t==='*'&&!P.gear.has('crampons')){
     // slide until something stops you
     let sx=P.x,sy=P.y;
     while(tileAt(P.reg,sx+dx,sy+dy)==='*'&&!foeAt(P.reg,sx+dx,sy+dy)){sx+=dx;sy+=dy}
-    if(sx!==P.x||sy!==P.y){P.x=sx;P.y=sy;say('Ice! You slide. Crampons (≋) would bite.')}
+    if(sx!==P.x||sy!==P.y){P.x=sx;P.y=sy;say('Ice! You slide. Crampons (=) would bite.')}
   }
   if(t===','&&rng()<0.18){damage(1,'Scree slips underfoot');}
   onEnterCell();
@@ -262,12 +274,14 @@ function onEnterCell(){
   const it=r.items.find(i=>i.x===P.x&&i.y===P.y);
   if(it&&it.shrine){
     // a choice, never an accident: stand on a gift and press G to take it
-    if(shrineTaken)say('The other gift is gone — the shrine keeps its bargain.');
-    else say('Shrine gift: '+GEAR[it.gear].ch+' '+GEAR[it.gear].name+' ('+GEAR[it.gear].use+'). Press G to take it — the other gift will fade.');
+    if(shrineTaken)say('The other gift is gone - the shrine keeps its bargain.');
+    else if(it.gear==='axe'&&!P.gear.has(quest.need)&&quest.need!=='lantern')
+      say('QUEST REQUIRED: the other gift is the '+GEAR[quest.need].name+', which your quest needs. Taking the axe fades it for good.');
+    else say('Shrine gift: '+GEAR[it.gear].ch+' '+GEAR[it.gear].name+' ('+GEAR[it.gear].use+'). Press G to take it - the other gift will fade.');
   }else if(it){
     r.items=r.items.filter(i=>i!==it);
     if(it.gear==='herbs'){P.herbs++;say('Picked up bitter herbs (E to eat, +6 HP).')}
-    else{P.gear.add(it.gear);say('Took the '+GEAR[it.gear].name+' '+GEAR[it.gear].ch+' — '+GEAR[it.gear].use+'.')}
+    else{P.gear.add(it.gear);say('Took the '+GEAR[it.gear].name+' '+GEAR[it.gear].ch+' - '+GEAR[it.gear].use+'.')}
   }
   if(P.reg===START_R&&P.x===cluePos.x&&P.y===cluePos.y&&!clueRead){
     clueRead=true;say('Standing stone: '+quest.clue);
@@ -282,7 +296,7 @@ function onEnterCell(){
   }
   if(phase==='return'&&P.reg===START_R&&P.y>=RH-3&&Math.abs(P.x-(RW>>1))<=2){
     phase='won';
-    say('Home. '+quest.title.charAt(0)+quest.title.slice(1).toLowerCase()+' — done, and the pass let you back. Seed “'+SEED+'”, '+P.turn+' turns.');
+    say('Home. '+quest.title.charAt(0)+quest.title.slice(1).toLowerCase()+' - done, and the pass let you back. Seed "'+SEED+'", '+P.turn+' turns.');
   }
 }
 function attack(foe){
@@ -297,6 +311,12 @@ function attack(foe){
 function takeGift(){
   const r=reg(),it=r.items.find(i=>i.x===P.x&&i.y===P.y&&i.shrine);
   if(!it||shrineTaken){say('No shrine gift under your feet.');return}
+  if(it.gear==='axe'&&!P.gear.has(quest.need)&&quest.need!=='lantern'&&!pendingAxe){
+    pendingAxe=true;
+    say('QUEST REQUIRED: without the '+GEAR[quest.need].name+' the summit quest cannot be done. Press G again only if you truly want the axe instead.');
+    draw();return;
+  }
+  pendingAxe=false;
   r.items=r.items.filter(i=>i!==it);
   P.gear.add(it.gear);shrineTaken=true;
   say('You take the '+GEAR[it.gear].name+'. The shrine accepts your choice; the other gift fades.');
@@ -324,7 +344,7 @@ function afterTurn(){
   // storm on the return leg shoves you sideways on exposed ridges
   if(phase==='return'&&(P.reg===1||P.reg===0||P.reg===2)&&!P.gear.has('cloak')&&P.turn%3===0){
     const nx=P.x+stormDir;
-    if(passable(P.reg,nx,P.y)&&!foeAt(P.reg,nx,P.y)){P.x=nx;say('The storm shoves you '+(stormDir<0?'west':'east')+'. A wind cloak (∩) would hold you.');}
+    if(passable(P.reg,nx,P.y)&&!foeAt(P.reg,nx,P.y)){P.x=nx;say('The storm shoves you '+(stormDir<0?'west':'east')+'. A wind cloak (~) would hold you.');}
   }
   enemyTurn();
   draw();
@@ -379,12 +399,14 @@ function draw(){
   ctx.fillStyle='#f2c14e';ctx.font='bold 30px ui-monospace,monospace';
   ctx.fillText('WHEN THE MOUNTAIN CALLS',28,14);
   ctx.font='bold 19px ui-monospace,monospace';ctx.fillStyle='#ff8a75';
-  const phaseTxt=phase==='climb'?'▲ '+quest.title+' at the Summit Shrine (top-left), then walk home'
-    :phase==='return'?'▼ QUEST DONE — the pass has changed. Get back to the Trailhead (bottom-left)'
-    :phase==='won'?'★ HOME SAFE — press R for a new climb':'✝ THE MOUNTAIN KEEPS YOU — press R to retry this seed';
+  const phaseTxt=phase==='climb'?'>> '+quest.title+' at the Summit Shrine (top-left), then walk home'
+    :phase==='return'?'<< QUEST DONE - the pass has changed. Get back to the Trailhead (bottom-left)'
+    :phase==='won'?'* HOME SAFE - press R for a new climb':'x THE MOUNTAIN KEEPS YOU - press R to retry this seed';
   ctx.fillText(phaseTxt,28,50);
-  ctx.font='15px ui-monospace,monospace';ctx.fillStyle='#93a4c4';
-  ctx.fillText('seed “'+SEED+'” · turn '+P.turn+' · '+REGIONS[P.reg].name+' — '+REGIONS[P.reg].sub,28,78);
+  ctx.font='bold 16px ui-monospace,monospace';ctx.fillStyle='#7ee2a8';
+  ctx.fillText(nextGoal(),28,76);
+  ctx.font='13px ui-monospace,monospace';ctx.fillStyle='#93a4c4';
+  ctx.fillText('seed "'+SEED+'" - turn '+P.turn+' - '+REGIONS[P.reg].name+' - '+REGIONS[P.reg].sub,760,16);
   // map panel
   const ox=28,oy=108,cw=25,ch=27;
   ctx.strokeStyle='#33415e';ctx.lineWidth=2;ctx.strokeRect(ox-6,oy-6,RW*cw+12,RH*ch+12);
@@ -394,13 +416,13 @@ function draw(){
   for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){
     const t=reg().grid[y][x];
     const dist=Math.max(Math.abs(x-P.x),Math.abs(y-P.y));
-    if(dist>sight){ctx.fillStyle='#141a28';ctx.fillText('·',ox+x*cw+cw/2,oy+y*ch+2);continue}
+    if(dist>sight){ctx.fillStyle='#141a28';ctx.fillText('.',ox+x*cw+cw/2,oy+y*ch+2);continue}
     if(TILE_BG[t]){ctx.fillStyle=TILE_BG[t];ctx.fillRect(ox+x*cw,oy+y*ch,cw,ch)}
     ctx.fillStyle=TILE_COL[t]||'#888';
     ctx.fillText(t,ox+x*cw+cw/2,oy+y*ch+2);
   }
   // clue stone, quest object, items, foes, player
-  if(P.reg===START_R){ctx.fillStyle='#f2c14e';ctx.fillText('⌂',ox+cluePos.x*cw+cw/2,oy+cluePos.y*ch+2)}
+  if(P.reg===START_R){ctx.fillStyle='#f2c14e';ctx.fillText('H',ox+cluePos.x*cw+cw/2,oy+cluePos.y*ch+2)}
   if(P.reg===SUMMIT_R&&phase==='climb'){ctx.fillStyle='#ffd94d';ctx.font='bold 26px ui-monospace,monospace';
     ctx.fillText(quest.item,ox+questPos.x*cw+cw/2,oy+questPos.y*ch);ctx.font='bold 22px ui-monospace,monospace'}
   for(const it of reg().items){
@@ -425,35 +447,35 @@ function draw(){
   // side panel
   const sx=920;let sy=108;
   ctx.font='bold 17px ui-monospace,monospace';ctx.fillStyle='#d8dee9';
-  ctx.fillText('HP '+'█'.repeat(Math.max(0,Math.round(P.hp/P.maxhp*12)))+'░'.repeat(12-Math.max(0,Math.round(P.hp/P.maxhp*12)))+' '+P.hp+'/'+P.maxhp,sx,sy);sy+=26;
+  ctx.fillText('HP '+'#'.repeat(Math.max(0,Math.round(P.hp/P.maxhp*12)))+'-'.repeat(12-Math.max(0,Math.round(P.hp/P.maxhp*12)))+' '+P.hp+'/'+P.maxhp,sx,sy);sy+=26;
   ctx.fillStyle=P.food<15?'#ff8a75':'#d8dee9';
   ctx.fillText('FOOD '+P.food+(P.food<15?'  (eat soon!)':''),sx,sy);sy+=34;
-  ctx.fillStyle='#f2c14e';ctx.fillText('GEAR — it opens the way',sx,sy);sy+=24;
-  ctx.font='15px ui-monospace,monospace';
-  if(!P.gear.size){ctx.fillStyle='#93a4c4';ctx.fillText('(none yet — gear glows',sx,sy);sy+=20;ctx.fillText(' green, shrine gifts gold)',sx,sy);sy+=20}
-  for(const g of P.gear){ctx.fillStyle='#7ee2a8';ctx.fillText(GEAR[g].ch+' '+GEAR[g].name,sx,sy);sy+=20;
-    ctx.fillStyle='#93a4c4';ctx.font='13px ui-monospace,monospace';ctx.fillText('   '+GEAR[g].use,sx,sy);sy+=20;ctx.font='15px ui-monospace,monospace'}
-  if(P.herbs){ctx.fillStyle='#7ee2a8';ctx.fillText('❧ herbs ×'+P.herbs+'  (E eats)',sx,sy);sy+=24}
+  ctx.fillStyle='#f2c14e';ctx.fillText('GEAR - it opens the way',sx,sy);sy+=24;
+  ctx.font='13px ui-monospace,monospace';
+  if(!P.gear.size){ctx.fillStyle='#93a4c4';ctx.fillText('(none yet - gear glows green,',sx,sy);sy+=18;ctx.fillText(' shrine gifts gold)',sx,sy);sy+=18}
+  for(const g of P.gear){ctx.fillStyle='#7ee2a8';
+    ctx.fillText(GEAR[g].ch+' '+GEAR[g].name+' - '+GEAR[g].use,sx,sy);sy+=19}
+  if(P.herbs){ctx.fillStyle='#7ee2a8';ctx.fillText('herbs x'+P.herbs+'  (E eats, +6 HP)',sx,sy);sy+=22}
   sy+=8;
   // nine-region minimap
   ctx.fillStyle='#f2c14e';ctx.font='bold 17px ui-monospace,monospace';
-  ctx.fillText('THE PASS — nine regions',sx,sy);sy+=24;
+  ctx.fillText('THE PASS - nine regions',sx,sy);sy+=24;
   ctx.font='12px ui-monospace,monospace';
   for(let r=0;r<3;r++){
     let line='';
     for(let c=0;c<3;c++){
       const i=r*3+c;
-      const mark=i===P.reg?'[@]':i===SUMMIT_R?'[Ω]':i===START_R?'[⌂]':regions[i].seen?'[·]':'[?]';
+      const mark=i===P.reg?'[@]':i===SUMMIT_R?'[O]':i===START_R?'[H]':regions[i].seen?'[-]':'[?]';
       line+=mark+REGIONS[i].name.split(' ')[0].padEnd(8,' ');
     }
     ctx.fillStyle='#c9d4e8';ctx.fillText(line,sx,sy);sy+=19;
   }
   sy+=10;
-  // enemy intent — no invisible deaths
+  // enemy intent - no invisible deaths
   const near=reg().foes.filter(f=>Math.abs(f.x-P.x)+Math.abs(f.y-P.y)<=8);
   if(near.length){
     ctx.fillStyle='#ff8a75';ctx.font='bold 17px ui-monospace,monospace';
-    ctx.fillText('NEARBY — their intent',sx,sy);sy+=24;
+    ctx.fillText('NEARBY - their intent',sx,sy);sy+=24;
     ctx.font='14px ui-monospace,monospace';
     for(const f of near.slice(0,4)){
       ctx.fillStyle=ENEMIES[f.kind].col;
@@ -462,11 +484,18 @@ function draw(){
     }
   }
   // log + controls along the bottom
-  let ly=oy+RH*ch+22;
-  ctx.font='16px ui-monospace,monospace';
-  for(const s of log){ctx.fillStyle='#d8dee9';ctx.fillText(s.length>118?s.slice(0,118)+'…':s,28,ly);ly+=22}
+  let ly=oy+RH*ch+16;
+  ctx.font='15px ui-monospace,monospace';
+  const wrapped=[];
+  for(const s of log){
+    let rest=s;
+    while(rest.length>112){let cut=rest.lastIndexOf(' ',112);if(cut<40)cut=112;
+      wrapped.push(rest.slice(0,cut));rest='  '+rest.slice(cut).trim()}
+    wrapped.push(rest);
+  }
+  for(const s of wrapped.slice(-3)){ctx.fillStyle='#d8dee9';ctx.fillText(s,28,ly);ly+=20}
   ctx.fillStyle='#93a4c4';ctx.font='14px ui-monospace,monospace';
-  ctx.fillText('Arrows/WASD/vi move · bump foe = fight · . wait · G shrine gift · E herbs · B bell · R restart · ?seed=word',28,692);
+  ctx.fillText('Arrows/WASD/vi move - bump foe = fight - . wait - G shrine gift - E herbs - B bell - R restart - ?seed=word',28,692);
 }
 
 // ---------- input ----------
@@ -490,31 +519,31 @@ document.addEventListener('keydown',e=>{
 
 // ---------- screenshot staging (deterministic, real game state) ----------
 if(SHOT==='cover'){
-  // mid-climb in Pinewood: rope in hand, a wolf lunging, gear + intent visible
-  P.reg=7;P.gear.add('rope');P.herbs=1;P.turn=38;P.food=47;
-  regions[7].items=regions[7].items.filter(i=>i.gear!=='rope');
-  regions[7].seen=true;regions[8].seen=true;regions[6].seen=true;
-  const wolf=regions[7].foes.find(f=>f.kind==='wolf');
-  P.x=16;P.y=9;
-  if(wolf){wolf.x=17;wolf.y=9;wolf.cd=0}
-  log=['Took the climbing rope § — climb ^ cliffs.','The ridge wolf LUNGES next turn — step aside or strike first.'];
+  // mid-climb on the Scree Slope: cliff band, rope in hand, wolf lunging
+  P.reg=5;P.gear.add('rope');P.gear.add('lantern');P.herbs=1;P.turn=52;P.food=44;clueRead=true;
+  regions[5].items=regions[5].items.filter(i=>i.gear!=='crampons');
+  regions[6].seen=regions[7].seen=regions[8].seen=regions[5].seen=true;
+  const wolf=regions[5].foes.find(f=>f.kind==='wolf');
+  P.x=16;P.y=12;
+  if(wolf){wolf.x=17;wolf.y=12;wolf.cd=0}
+  log=['The cliff band (^) bars the way up - your rope (%) scales it.','The ridge wolf LUNGES next turn - step aside or strike first.'];
 }else if(SHOT==='dark'){
-  P.reg=3;P.gear.add('rope');P.gear.add('lantern');P.turn=74;P.food=35;P.hp=19;
+  P.reg=3;P.gear.add('rope');P.gear.add('lantern');P.turn=74;clueRead=true;P.food=35;P.hp=19;
   regions[7].seen=regions[8].seen=regions[5].seen=regions[3].seen=true;
   P.x=16;P.y=9;
   const w=regions[3].foes[0];if(w){w.x=19;w.y=8}
-  log=['Your storm lantern pushes the Hollow back.','The wraiths shrink from its light — salt would ward them too.'];
+  log=['Your storm lantern pushes the Hollow back.','The wraiths shrink from its light - salt would ward them too.'];
 }else if(SHOT==='summit'){
-  P.reg=SUMMIT_R;P.gear.add('rope');P.gear.add('lantern');P.gear.add(quest.need);P.turn=112;P.food=28;P.hp=17;
+  P.reg=SUMMIT_R;P.gear.add('rope');P.gear.add('lantern');P.gear.add(quest.need);P.turn=112;clueRead=true;shrineTaken=true;P.food=28;P.hp=17;
   regions.forEach(r=>r.seen=true);
   P.x=questPos.x-2;P.y=questPos.y;
-  log=['The summit. Here is '+quest.itemName+'.','Step onto it to '+quest.verb+' — then the pass changes behind you.'];
+  log=['The summit. Here is '+quest.itemName+'.','Step onto it to '+quest.verb+' - then the pass changes behind you.'];
 }else if(SHOT==='return'){
-  P.reg=1;P.gear.add('rope');P.gear.add('lantern');P.gear.add(quest.need);P.turn=140;P.food=21;P.hp=15;
+  P.reg=1;P.gear.add('rope');P.gear.add('lantern');P.gear.add(quest.need);P.turn=140;clueRead=true;shrineTaken=true;P.food=21;P.hp=15;
   regions.forEach(r=>r.seen=true);
   changePass();
   P.x=10;P.y=9;
-  log=['Avalanche on Wolf Ridge — only the scree crawl (,) remains.','The river froze, a storm is rising. Get home to the Trailhead.'];
+  log=['Avalanche on Wolf Ridge - only the scree crawl (,) remains.','The river froze, a storm is rising. Get home to the Trailhead.'];
 }
 draw();
 window.__game={P,regions,quest,tryMove,ringBell,eatHerbs,takeGift,passable,foeAt,tileAt,
